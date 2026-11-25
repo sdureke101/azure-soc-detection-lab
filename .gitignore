@@ -1,0 +1,24 @@
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl.bak
+crash.log
+
+# Secrets
+*.pem
+*.key
+*.env
+wazuh-passwords.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Models
+*.joblib
+*.pkl

@@ -1,0 +1,15 @@
+[Unit]
+Description=SOC lab ML flow detector (Suricata eve.json -> Wazuh)
+After=suricata.service wazuh-agent.service
+Wants=suricata.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ml-detector
+EnvironmentFile=-/opt/ml-detector/ml-detector.env
+ExecStart=/opt/ml-detector/venv/bin/python /opt/ml-detector/detector.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored: never commit it.
+subscription_id        = "00000000-0000-0000-0000-000000000000"
+location               = "uksouth"
+my_ip_cidr             = "203.0.113.7/32" # your IP: (Invoke-RestMethod https://api.ipify.org) + "/32"
+windows_admin_password = "choose-a-long-unique-password"
+
+# Optional
+# auto_shutdown_timezone = "GMT Standard Time"
+# deploy_linux_endpoint  = false   # if you hit the vCPU quota
