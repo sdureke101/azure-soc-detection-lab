@@ -100,8 +100,7 @@ def _record_id(doc: dict) -> str | None:
 def queue_results(cases: list) -> tuple[dict, bool]:
     """Inject every Windows event the way an agent's events arrive, then collect what Wazuh did.
     Returns ({case_index: [(decoder, rule_id, alert)]}, archives_available)."""
-    archives_on = os.path.exists(ARCHIVES)
-    alerts_off, archives_off = _size(ALERTS), _size(ARCHIVES)
+    alerts_off, archives_off = _size(ALERTS), _size(ARCHIVES)   # a missing file counts as size 0
     plan, next_id = {}, 50000
 
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as q:
@@ -124,8 +123,10 @@ def queue_results(cases: list) -> tuple[dict, bool]:
     wanted = {i for ids in plan.values() for i in ids}
     decoders, rules, alert_docs = {}, {}, {}
     deadline = time.time() + 45
+    archives_on = False
     while time.time() < deadline:
         time.sleep(3)
+        archives_on = os.path.exists(ARCHIVES)   # created lazily by Wazuh on the first archived event
         for doc in _read_from(ARCHIVES, archives_off):
             rid = _record_id(doc)
             if rid in wanted:
@@ -160,7 +161,8 @@ def evaluate(case: dict, results: list, archives_on: bool) -> tuple[str, str]:
             return "FAIL", f"decoder {decoder} (want {want_decoder})"
     got = ",".join(matched) if case.get("sequence") else matched[-1]
     if "expect" in case:
-        return ("PASS" if case["expect"] in matched else "FAIL"), got
+        expected = case["expect"] if isinstance(case["expect"], list) else [case["expect"]]
+        return ("PASS" if any(e in matched for e in expected) else "FAIL"), got
     if results[-1][0] == "?" and not archives_on:
         return "SKIP", f"{got} (decoder unverified: enable logall_json)"
     return ("PASS" if matched[-1] != case["not_rule"] else "FAIL"), got
@@ -183,7 +185,9 @@ def main() -> int:
 
     rows, counts, details = [], {"PASS": 0, "FAIL": 0, "SKIP": 0}, []
     for idx, case in enumerate(CASES):
-        want = f"= {case['expect']}" if "expect" in case else f"!= {case['not_rule']}"
+        exp = case.get("expect")
+        want = (f"= {' or '.join(exp) if isinstance(exp, list) else exp}" if "expect" in case
+                else f"!= {case['not_rule']}")
         try:
             results = queued.get(idx) if case["path"] == "queue" else logtest_results(case)
             if not results:

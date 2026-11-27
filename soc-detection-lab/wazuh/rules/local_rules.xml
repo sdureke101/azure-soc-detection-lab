@@ -58,6 +58,15 @@
     <mitre><id>T1547.001</id></mitre>
   </rule>
 
+  <!-- T1547.001  Same detection when Wazuh's built-in Run-key rule (92302) claims the event first.
+       Found by the CI tests: without this, 100105 never fires for HKCU/HKU Run keys. -->
+  <rule id="100111" level="10">
+    <if_sid>92302</if_sid>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\Software\\(WOW6432Node\\)?Microsoft\\Windows\\CurrentVersion\\Run(Once)?(Ex)?\\</field>
+    <description>Registry Run key set by $(win.eventdata.image): $(win.eventdata.targetObject)</description>
+    <mitre><id>T1547.001</id></mitre>
+  </rule>
+
   <!-- T1033 / T1087.001 / T1082  Single discovery command (low level, feeds the burst rule) -->
   <rule id="100106" level="3">
     <if_group>sysmon_event1</if_group>

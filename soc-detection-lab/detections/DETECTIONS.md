@@ -10,7 +10,7 @@ narrow, Defender blocking the test) and what you changed.
 | 100102 | 14 | T1003.001 | `comsvcs.dll MiniDump` on the command line | Sysmon 1 | ART T1003.001 comsvcs MiniDump | |
 | 100103 | 10 | T1059.001 | PowerShell with `-EncodedCommand` (any abbreviation) | Sysmon 1 | Encoded PowerShell emulation | |
 | 100104 | 10 | T1053.005 | `schtasks /create` | Sysmon 1 | ART T1053.005 | |
-| 100105 | 10 | T1547.001 | Value set under `...\CurrentVersion\Run*` | Sysmon 13 | ART T1547.001 Reg Key Run | |
+| 100105 / 100111 | 10 | T1547.001 | Value set under `...\CurrentVersion\Run*` (100111 when built-in rule 92302 claims the event) | Sysmon 13 | ART T1547.001 Reg Key Run | |
 | 100107 | 10 | T1033, T1087.001, T1082 | 5+ discovery commands on one host in 2 min (correlates 100106) | Sysmon 1 | Discovery burst emulation | |
 | 100108 | 13 | T1490 | Shadow copy / backup catalog deletion | Sysmon 1 | ART T1490 vssadmin | |
 | 100109 | 10 | T1105 | `certutil` used as a downloader | Sysmon 1 | ART T1105 certutil urlcache | |
@@ -28,6 +28,10 @@ Every rule also has sample-event tests in [`tests/logtest/cases.py`](../tests/lo
 benign look-alike that must not fire. They run on every push (see the README's "How it's tested").
 
 ## Known gaps and tuning notes
+
+- **100105** never fired in CI: Wazuh's built-in Run-key rule 92302 claims those Sysmon events first, and a
+  sibling rule never sees an event another rule already took. **100111** hangs off 92302 instead, so the lab's
+  detection still fires. Checking whether a built-in rule overlaps yours is a standard step when writing Wazuh rules.
 
 - **100125** originally matched only the plain text `/dev/tcp/`. auditd hex-encodes any argument containing
   spaces, so a real reverse shell would never have matched. Writing the test case exposed this, and the rule now

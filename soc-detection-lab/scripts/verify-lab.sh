@@ -78,13 +78,14 @@ curl -sk -u "admin:\$PW" -H 'Content-Type: application/json' \
     "aggs": {"rules": {"terms": {"field": "rule.id", "size": 50}}}}'
 REMOTE
 )
-count_for() { echo "$COUNTS" | python -c "import json,sys; d=json.load(sys.stdin); print(next((b['doc_count'] for b in d['aggregations']['rules']['buckets'] if b['key']=='$1'),0))" 2>/dev/null || echo "?"; }
+# "$1" may name several rule IDs joined by "+" (one detection that can surface under either ID)
+count_for() { echo "$COUNTS" | python -c "import json,sys; ids='$1'.split('+'); d=json.load(sys.stdin); print(sum(b['doc_count'] for b in d['aggregations']['rules']['buckets'] if b['key'] in ids))" 2>/dev/null || echo "?"; }
 
 EXPECTED="100101:T1003.001 LSASS access
 100102:T1003.001 comsvcs MiniDump
 100103:T1059.001 Encoded PowerShell
 100104:T1053.005 Scheduled task
-100105:T1547.001 Run key
+100105+100111:T1547.001 Run key
 100107:T1087.001 Discovery burst
 100108:T1490 Shadow copy deletion
 100109:T1105 certutil download

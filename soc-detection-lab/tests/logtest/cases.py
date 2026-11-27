@@ -1,7 +1,7 @@
 """Test cases for the custom Wazuh rules.
 
 Each case is a log event in the shape Wazuh receives it from an agent, plus what should happen:
-  expect     the rule ID that must be the final match
+  expect     the rule ID that must match (or a list: any one of them)
   not_rule   a rule ID that must NOT be the final match (false-positive checks)
   sequence   a list of events sent in one session; `expect` must match on at least one of them
              (used for the frequency-based correlation rule)
@@ -111,7 +111,7 @@ CASES = [
      **proc(SYS32 + "WindowsPowerShell\\v1.0\\powershell.exe", f"powershell -w hidden -enc {ENC}")},
     {"name": "schtasks /create", "expect": "100104",
      **proc(SYS32 + "schtasks.exe", "schtasks.exe /create /tn SocLabTask /tr \"cmd.exe /c echo soc-lab\" /sc onlogon /ru System /f")},
-    {"name": "Registry Run key set", "expect": "100105",
+    {"name": "Registry Run key set", "expect": ["100105", "100111"],
      **sysmon(13, eventType="SetValue", image=SYS32 + "reg.exe",
               targetObject="HKU\\S-1-5-21-1111-2222-3333-500\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\SocLab",
               details="C:\\Windows\\System32\\calc.exe")},
