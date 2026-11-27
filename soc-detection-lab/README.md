@@ -34,7 +34,7 @@ custom detections mapped to MITRE ATT&CK, attacks simulated with Atomic Red Team
 
 | Layer | What it proves | How | When |
 |---|---|---|---|
-| Detection logic | Each rule fires on its attack, and stays quiet on the look-alike benign event | 28 cases (20 should fire, 8 shouldn't) run through Wazuh's own analysis engine via `wazuh-logtest` | Every push, in GitHub Actions (a real Wazuh manager container) |
+| Detection logic | Each rule fires on its attack, and stays quiet on the look-alike benign event | 28 cases (20 should fire, 8 shouldn't). Linux and network events go through `wazuh-logtest`; Windows events are injected into the manager's agent event queue, because logtest skips the Windows XML conversion | Every push, in GitHub Actions (a real Wazuh manager container) |
 | Integrations | ML features and verdicts are correct; Claude summaries are written back, deduplicated and never loop | `pytest tests` with a stubbed API client: no key, no network | Every push, in GitHub Actions |
 | Live lab | Agents are healthy, the real attacks produce the real alerts | `scripts/verify-lab.sh --attack` runs both attack scripts, then queries the Wazuh indexer for every rule ID | After you deploy |
 

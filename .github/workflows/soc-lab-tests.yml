@@ -29,6 +29,9 @@ jobs:
         run: |
           docker cp soc-detection-lab/wazuh/rules/local_rules.xml wazuh:/var/ossec/etc/rules/local_rules.xml
           docker exec wazuh chown wazuh:wazuh /var/ossec/etc/rules/local_rules.xml
+          # Archive every event (not just alerts) so the Windows tests can see which decoder ran
+          docker exec wazuh sed -i '0,/<global>/s//<global>\n    <logall_json>yes<\/logall_json>/' /var/ossec/etc/ossec.conf
+          docker exec wazuh grep -c '<logall_json>yes' /var/ossec/etc/ossec.conf
           docker exec wazuh /var/ossec/bin/wazuh-analysisd -t
           docker exec wazuh /var/ossec/bin/wazuh-control restart
           sleep 10
