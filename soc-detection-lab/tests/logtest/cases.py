@@ -5,6 +5,7 @@ Each case is a log event in the shape Wazuh receives it from an agent, plus what
   not_rule   a rule ID that must NOT be the final match (false-positive checks)
   sequence   a list of events sent in one session; `expect` must match on at least one of them
              (used for the frequency-based correlation rule)
+  decoder    the decoder Wazuh must pick; if it picks another, the event is malformed and the case fails
 """
 import json
 
@@ -16,6 +17,7 @@ def sysmon(event_id: int, **eventdata) -> dict:
     return {
         "log_format": "eventchannel",
         "location": "EventChannel",
+        "decoder": "windows_eventchannel",
         "event": json.dumps({"win": {
             "system": {
                 "providerName": "Microsoft-Windows-Sysmon",
@@ -49,7 +51,7 @@ def audit(syscall: int, comm: str, exe: str, key: str, extra: str) -> dict:
             f"a2=441 a3=1b6 items=2 ppid=1500 pid=1600 auid=1000 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 "
             f"sgid=0 fsgid=0 tty=pts0 ses=3 comm=\"{comm}\" exe=\"{exe}\" key=\"{key}\" "
             f"type=CWD {msg} cwd=\"/home/labadmin\" {extra}")
-    return {"log_format": "syslog", "location": "/var/log/audit/audit.log", "event": line}
+    return {"log_format": "syslog", "location": "/var/log/audit/audit.log", "decoder": "auditd", "event": line}
 
 
 def file_write(path: str, comm: str, exe: str) -> dict:
@@ -72,7 +74,7 @@ def execve(comm: str, exe: str, *args: str) -> dict:
 
 
 def json_event(location: str, obj: dict) -> dict:
-    return {"log_format": "json", "location": location, "event": json.dumps(obj)}
+    return {"log_format": "json", "location": location, "decoder": "json", "event": json.dumps(obj)}
 
 
 def suricata_alert(signature: str, sid: int) -> dict:

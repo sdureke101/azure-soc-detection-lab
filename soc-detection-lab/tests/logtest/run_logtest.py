@@ -58,6 +58,11 @@ def run_case(case: dict) -> tuple[bool, str, dict]:
         token = data.get("token", token)
         last_output = data.get("output", {})
         matched.append(str(last_output.get("rule", {}).get("id", "-")))
+        # A wrong decoder means the test event itself is malformed, so the case proves nothing either way.
+        want_decoder = event.get("decoder")
+        got_decoder = last_output.get("decoder", {}).get("name", "-")
+        if want_decoder and got_decoder != want_decoder:
+            return False, f"decoder {got_decoder} (want {want_decoder})", last_output
 
     if "expect" in case:
         ok = case["expect"] in matched
@@ -68,13 +73,46 @@ def run_case(case: dict) -> tuple[bool, str, dict]:
     return ok, got, last_output
 
 
+# The Windows agent ships eventchannel JSON; how wazuh-logtest wants it fed varies by version.
+# Probe the combinations once and use the first one the Windows decoder accepts.
+WINDOWS_FORMATS = [("eventchannel", "EventChannel"), ("json", "EventChannel"), ("syslog", "EventChannel"),
+                   ("syslog", "stdin"), ("eventlog", "EventChannel"), ("json", "stdin")]
+
+
+def probe_windows_format(cases: list) -> tuple[tuple[str, str] | None, list[str]]:
+    sample = next(e for c in cases for e in (c.get("sequence") or [c]) if e["log_format"] == "eventchannel")
+    notes = []
+    for log_format, location in WINDOWS_FORMATS:
+        try:
+            out = logtest({**sample, "log_format": log_format, "location": location}, None).get("output", {})
+            decoder = out.get("decoder", {}).get("name", "-")
+        except Exception as exc:
+            decoder = f"error: {exc}"
+        notes.append(f"{log_format}/{location} -> {decoder}")
+        if decoder == "windows_eventchannel":
+            return (log_format, location), notes
+    return None, notes
+
+
+def apply_windows_format(cases: list, fmt: tuple[str, str]) -> None:
+    for c in cases:
+        for e in (c.get("sequence") or [c]):
+            if e["log_format"] == "eventchannel":
+                e["log_format"], e["location"] = fmt
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--markdown")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
 
-    rows, failures = [], 0
+    fmt, probe_notes = probe_windows_format(CASES)
+    print("Windows event format probe:\n  " + "\n  ".join(probe_notes))
+    if fmt:
+        apply_windows_format(CASES, fmt)
+
+    rows, failures, details = [], 0, []
     for case in CASES:
         want = f"= {case['expect']}" if "expect" in case else f"!= {case['not_rule']}"
         try:
@@ -82,22 +120,32 @@ def main() -> int:
         except Exception as exc:  # report and keep going so one broken case doesn't hide the rest
             ok, got, output = False, f"error: {exc}", {}
         failures += not ok
-        rows.append((case["name"], want, got, "PASS" if ok else "FAIL"))
-        print(f"{'PASS' if ok else 'FAIL'}  {case['name']:<48} want {want:<9} got {got}")
+        decoder = output.get("decoder", {}).get("name", "-")
+        rows.append((case["name"], want, got, decoder, "PASS" if ok else "FAIL"))
+        print(f"{'PASS' if ok else 'FAIL'}  {case['name']:<48} want {want:<9} got {got}  [{decoder}]")
         if (not ok or args.verbose) and output:
             rule = output.get("rule", {})
-            print(f"      decoder={output.get('decoder', {}).get('name')}  rule={rule.get('id')} "
-                  f"lvl={rule.get('level')} groups={rule.get('groups')}  \"{rule.get('description')}\"")
+            line = (f"decoder={decoder} rule={rule.get('id')} lvl={rule.get('level')} "
+                    f"groups={rule.get('groups')} \"{rule.get('description')}\"")
+            print("      " + line)
+            if not ok:
+                fields = {k: v for k, v in output.items() if k not in ("full_log", "rule", "decoder", "location",
+                                                                    "timestamp", "predecoder", "id")}
+                details.append((case["name"], line, json.dumps(fields, indent=1)[:3000]))
 
     total = len(rows)
     print(f"\n{total - failures}/{total} passed")
 
     if args.markdown:
         with open(args.markdown, "w", encoding="utf-8") as f:
-            f.write(f"| Case | Expected rule | Matched | Result |\n|---|---|---|---|\n")
-            for name, want, got, res in rows:
-                f.write(f"| {name} | {want} | {got} | {'✅' if res == 'PASS' else '❌'} {res} |\n")
+            f.write("| Case | Expected rule | Matched | Decoder | Result |\n|---|---|---|---|---|\n")
+            for name, want, got, decoder, res in rows:
+                f.write(f"| {name} | {want} | {got} | {decoder} | {'✅' if res == 'PASS' else '❌'} {res} |\n")
             f.write(f"\n**{total - failures}/{total} passed**\n")
+            f.write("\n<details><summary>Windows event format probe</summary>\n\n```\n"
+                    + "\n".join(probe_notes) + "\n```\n</details>\n")
+            for name, line, fields in details:
+                f.write(f"\n<details><summary>Failure: {name}</summary>\n\n```\n{line}\n{fields}\n```\n</details>\n")
     return 1 if failures else 0
 
 

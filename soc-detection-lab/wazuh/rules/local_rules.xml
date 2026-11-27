@@ -145,12 +145,13 @@
   </rule>
 
   <!-- T1059.004  Bash /dev/tcp reverse shell.
-       auditd hex-encodes any argument containing spaces, so match both the plain text and the hex
-       of "/dev/tcp/" / "/dev/udp/" (2F6465762F 746370|756470 2F). -->
+       auditd hex-encodes any argument containing spaces, and Wazuh's decoder doesn't expose every
+       EXECVE argument as a field, so match the raw EXECVE record: any aN= argument holding
+       "/dev/tcp/" or "/dev/udp/" in plain text or hex (2F6465762F 746370|756470 2F). -->
   <rule id="100125" level="13">
     <if_group>audit_command</if_group>
-    <field name="audit.execve.a2" type="pcre2">(?i)(/dev/(tcp|udp)/|2F6465762F(746370|756470)2F)</field>
-    <description>Reverse shell pattern (/dev/tcp) in command: $(audit.execve.a2)</description>
+    <regex type="pcre2">(?i)type=EXECVE .*\ba\d+=("[^"]*/dev/(tcp|udp)/|[0-9A-F]*2F6465762F(746370|756470)2F)</regex>
+    <description>Reverse shell pattern (/dev/tcp or /dev/udp) in command run by $(audit.exe)</description>
     <mitre><id>T1059.004</id></mitre>
   </rule>
 
