@@ -22,7 +22,7 @@ narrow, Defender blocking the test) and what you changed.
 | 100124 | 10 | T1059.004 | `nc`/`ncat`/`socat` executed | auditd execve | netcat listener | |
 | 100125 | 13 | T1059.004 | `/dev/tcp/` reverse shell in arguments | auditd execve | bash reverse shell | |
 | 100130 | 10 | T1046 | Suricata scan signature, or the lab's SYN-threshold rule | Suricata | Port scan from Windows VM | |
-| 100140 | 10 | n/a | Thesis model flags a flow as malicious | Suricata flows + model | Any traffic the model scores | |
+| 100140 | 12 | T1204.002 | Thesis ML model classifies a process from a writable dir as malware by its syscalls | strace + thesis RandomForest | Dropped binary scanning from `/tmp` (IoT bot emulation) | |
 
 Every rule also has sample-event tests in [`tests/logtest/cases.py`](../tests/logtest/cases.py), and most have a
 benign look-alike that must not fire. They run on every push (see the README's "How it's tested").

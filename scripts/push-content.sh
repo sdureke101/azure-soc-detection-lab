@@ -63,30 +63,26 @@ REMOTE
 
 if [ -n "$LINUX" ]; then
   echo "[*] Ubuntu endpoint $LINUX"
-  scp "${SSH_OPTS[@]}" integrations/ml-detector/{detector.py,model_adapter.py,requirements.txt,ml-detector.service} \
-    atomics/run-linux-atomics.sh "$ADMIN@$LINUX:/tmp/"
-  if [ -n "${MODEL_FILE:-}" ]; then   # optional: your trained thesis model
-    scp "${SSH_OPTS[@]}" "$MODEL_FILE" "$ADMIN@$LINUX:/tmp/model.joblib"
-  fi
+  # Detector code + thesis traces; the model is trained on the VM, never copied in as a pickle.
+  tar -czf - --exclude='__pycache__' --exclude='*.joblib' -C integrations ml-detector     | ssh "${SSH_OPTS[@]}" "$ADMIN@$LINUX" 'rm -rf /tmp/ml-detector && tar -xzf - -C /tmp'
+  scp "${SSH_OPTS[@]}" atomics/run-linux-atomics.sh "$ADMIN@$LINUX:/tmp/"
 
   ssh "${SSH_OPTS[@]}" "$ADMIN@$LINUX" 'sudo bash -s' <<'REMOTE'
 set -euo pipefail
 D=/opt/ml-detector
-mkdir -p $D
-install -m 644 /tmp/detector.py /tmp/model_adapter.py /tmp/requirements.txt $D/
+command -v strace >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y strace
+mkdir -p $D /var/log/ml-detector
+cp -r /tmp/ml-detector/. $D/
 [ -d $D/venv ] || python3 -m venv $D/venv
 $D/venv/bin/pip install --quiet -r $D/requirements.txt
-if [ -f /tmp/model.joblib ]; then
-  install -m 640 /tmp/model.joblib $D/model.joblib
-  echo "MODEL_PATH=$D/model.joblib" > $D/ml-detector.env
-fi
-install -m 644 /tmp/ml-detector.service /etc/systemd/system/ml-detector.service
+# Train the thesis model from the vendored traces (fixed, count-aware parser) and record its metrics
+(cd $D && $D/venv/bin/python train.py --mode fixed --out $D/model.joblib)
+install -m 644 $D/ml-detector.service /etc/systemd/system/ml-detector.service
 systemctl daemon-reload
 systemctl enable --now ml-detector
 systemctl restart ml-detector
-install -m 755 /tmp/run-linux-atomics.sh /home/$SUDO_USER/run-linux-atomics.sh 2>/dev/null \
-  || install -m 755 /tmp/run-linux-atomics.sh /root/run-linux-atomics.sh
-echo "[+] ml-detector running"
+install -m 755 /tmp/run-linux-atomics.sh /home/$SUDO_USER/run-linux-atomics.sh 2>/dev/null   || install -m 755 /tmp/run-linux-atomics.sh /root/run-linux-atomics.sh
+echo "[+] ml-detector running: journalctl -u ml-detector -f"
 REMOTE
 fi
 

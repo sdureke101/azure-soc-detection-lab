@@ -97,7 +97,7 @@ EXPECTED="100101:T1003.001 LSASS access
 100124:T1059.004 Netcat
 100125:T1059.004 /dev/tcp reverse shell
 100130:T1046 Port scan
-100140:ML detector verdict
+100140:T1204.002 Thesis ML syscall detector
 100150:Claude summary"
 
 DET="| Rule | Detection | Alerts | Result |\n|---|---|---|---|\n"
@@ -120,7 +120,7 @@ echo; echo "$PASS/$TOTAL detections fired"
   echo; echo "## Rule engine tests (sample events through the live Wazuh engine)"; echo; echo "$ENGINE_MD"
   echo; echo "## Detections from simulated attacks"; echo; printf "%b" "$DET"
   echo; echo "**$PASS/$TOTAL detections fired.** A FAIL is a finding: see detections/DETECTIONS.md for tuning notes."
-  echo; echo "_100140 (ML) and 100150 (Claude) depend on the model and the API key being configured._"
+  echo; echo "_100150 (Claude) needs the API key. 100140 (thesis model) shows whether the model generalises to the emulated bot; a FAIL there is a research finding, not a broken lab._"
 } > "$REPORT"
 echo "Report written to $REPORT"
 [ "$ENGINE_RC" = 0 ] && [ "$PASS" = "$TOTAL" ]

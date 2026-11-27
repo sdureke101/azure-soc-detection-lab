@@ -1,13 +1,13 @@
 [Unit]
-Description=SOC lab ML flow detector (Suricata eve.json -> Wazuh)
-After=suricata.service wazuh-agent.service
-Wants=suricata.service
+Description=SOC lab syscall malware detector (thesis model -> Wazuh)
+After=wazuh-agent.service
 
 [Service]
 Type=simple
 WorkingDirectory=/opt/ml-detector
+Environment=MODEL_PATH=/opt/ml-detector/model.joblib
 EnvironmentFile=-/opt/ml-detector/ml-detector.env
-ExecStart=/opt/ml-detector/venv/bin/python /opt/ml-detector/detector.py
+ExecStart=/opt/ml-detector/venv/bin/python /opt/ml-detector/detector.py watch
 Restart=on-failure
 RestartSec=5
 

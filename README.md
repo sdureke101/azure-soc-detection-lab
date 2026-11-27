@@ -2,9 +2,10 @@
 
 [![soc-lab tests](https://github.com/sdureke101/azure-soc-detection-lab/actions/workflows/soc-lab-tests.yml/badge.svg)](https://github.com/sdureke101/azure-soc-detection-lab/actions/workflows/soc-lab-tests.yml)
 
-A cloud SOC lab that I build, attack and defend: a Wazuh SIEM collecting Sysmon, auditd and Suricata telemetry, 16
-custom detections mapped to MITRE ATT&CK, attacks simulated with Atomic Red Team, a machine-learning flow detector
-(from my thesis) feeding alerts into the SIEM, and Claude writing a triage summary for every high-severity alert.
+A cloud SOC lab that I build, attack and defend: a Wazuh SIEM collecting Sysmon, auditd and Suricata telemetry, 17
+custom detections mapped to MITRE ATT&CK, attacks simulated with Atomic Red Team, the malware classifier from my
+bachelor's thesis running as a live syscall-based detector, and Claude writing a triage summary for every
+high-severity alert.
 
 ```
                          your PC (SSH / RDP / HTTPS, your IP only)
@@ -14,7 +15,7 @@ custom detections mapped to MITRE ATT&CK, attacks simulated with Atomic Red Team
  │  win-endpoint 10.10.1.30         wazuh 10.10.1.10        linux-endpoint 10.10.1.20
  │  Windows Server 2022             manager + indexer       Ubuntu 22.04
  │  Sysmon, PS logging   ──1514──▶  + dashboard  ◀──1514──  auditd, Suricata
- │  Atomic Red Team                 custom rules            ML detector (thesis model)
+ │  Atomic Red Team                 custom rules            syscall ML detector (thesis)
  │        │                         Claude summariser ──▶ Claude API
  │        └──── port scan (T1046) ─────────────────────────────▶ Suricata
  └──────────────────────────────────────────────────────────────────────────┘
@@ -28,7 +29,7 @@ custom detections mapped to MITRE ATT&CK, attacks simulated with Atomic Red Team
 | `detections/` | Detection catalogue: ATT&CK mapping, test, result |
 | `atomics/` | Attack simulation scripts that log a timeline for the report |
 | `integrations/claude-summary/` | Wazuh → Claude alert summariser |
-| `integrations/ml-detector/` | Live detector: Suricata flows → thesis model → Wazuh |
+| `integrations/ml-detector/` | Live detector: process syscalls (strace) → thesis model → Wazuh, plus the thesis traces it trains on |
 | `reports/` | Incident-response report and verification results |
 | `tests/` | Rule tests (sample events through the real Wazuh engine) and integration unit tests |
 
@@ -37,7 +38,7 @@ custom detections mapped to MITRE ATT&CK, attacks simulated with Atomic Red Team
 | Layer | What it proves | How | When |
 |---|---|---|---|
 | Detection logic | Each rule fires on its attack, and stays quiet on the look-alike benign event | 28 cases (20 should fire, 8 shouldn't). Linux and network events go through `wazuh-logtest`; Windows events are injected into the manager's agent event queue, because logtest skips the Windows XML conversion | Every push, in GitHub Actions (a real Wazuh manager container) |
-| Integrations | ML features and verdicts are correct; Claude summaries are written back, deduplicated and never loop | `pytest tests` with a stubbed API client: no key, no network | Every push, in GitHub Actions |
+| Integrations | The lab rebuilds the thesis dataset exactly, retrains to thesis quality and scores live-format traces; Claude summaries are written back, deduplicated and never loop | `pytest tests` with a stubbed API client: no key, no network | Every push, in GitHub Actions |
 | Live lab | Agents are healthy, the real attacks produce the real alerts | `scripts/verify-lab.sh --attack` runs both attack scripts, then queries the Wazuh indexer for every rule ID | After you deploy |
 
 `verify-lab.sh` writes a dated report to `reports/verification-<timestamp>.md` with a PASS/FAIL row for each detection.
@@ -92,8 +93,7 @@ From **Git Bash**, in the repo folder:
 
 ```bash
 export ANTHROPIC_API_KEY=sk-ant-...           # from console.anthropic.com
-export MODEL_FILE=/c/path/to/thesis.joblib    # optional, see "Thesis model" below
-bash scripts/push-content.sh
+bash scripts/push-content.sh                  # also trains the thesis model on the Ubuntu VM
 ```
 
 Open the dashboard at `https://<wazuh_ip>`. Your browser will warn about the self-signed certificate, which is
@@ -132,17 +132,50 @@ the timeline CSVs, the alerts and the Claude summaries (`rule.id: 100150`).
 terraform -chdir=infra destroy
 ```
 
-## Thesis model
+## Thesis model: live syscall-based malware detection
 
-`integrations/ml-detector/model_adapter.py` is the only file to change:
+My bachelor's thesis ([Thesis-Project](https://github.com/kumailjanjua001-cmd/Thesis-Project)) trained a lightweight
+classifier that tells **malware from benign processes by their system calls**, recorded with `strace`. The malware
+samples are the Mirai and Gafgyt IoT botnets. The features are the normalised frequency of 95 syscalls plus network,
+file, memory and process ratios. A RandomForest over the 30 most important features did best.
 
-1. Make `featurize()` build the same feature vector, in the same order, that the model was trained on. Suricata flow
-   records give you ports, protocol, duration, and packet and byte counts in each direction.
-2. Save the trained model (ideally a scikit-learn `Pipeline` that includes its scaler) with `joblib.dump`.
-3. Pass it with `MODEL_FILE=... bash scripts/push-content.sh`.
+In the lab it runs live on the Ubuntu endpoint ([`integrations/ml-detector/`](integrations/ml-detector/)):
 
-With no model file, a demo IsolationForest learns "normal" from the first 300 flows and flags outliers, so the whole
-pipeline can be shown working before the real model is wired in.
+1. **Watch:** new processes whose executable is in a writable location (`/tmp`, `/var/tmp`, `/dev/shm`, `/home`),
+   where dropped malware runs from, get `strace` attached for 20 seconds.
+2. **Featurise:** the same parser and feature code used in training ([`syscall_features.py`](integrations/ml-detector/syscall_features.py)).
+3. **Score:** the RandomForest gives a malware probability. At 0.7 or above, the detector writes an alert line that the
+   Wazuh agent ships, and rule **100140** (T1204.002, level 12) raises it, so Claude summarises it too.
+
+`detector.py scan -- <command>` traces a program from its first syscall, like a mini sandbox, and
+`detector.py score <trace>` scores a saved trace.
+
+**The model is retrained on the VM from the thesis's raw traces** ([`train.py`](integrations/ml-detector/train.py)),
+with the thesis's split, selected features and hyperparameters. The thesis `.pkl` files are never loaded: unpickling
+a downloaded file can run code, and retraining also avoids scikit-learn version mismatches.
+
+### A bug found in the thesis pipeline
+
+Wiring the model up exposed a feature-extraction bug. The training traces come in two formats: one syscall per line,
+and `uniq -c` summaries such as `    27 mmap`. The thesis parser took the first word of each line, so in summary files
+**every count became 1**. For example, `gafgyt29` made 139,204 `readlink` calls and was recorded as one. That affected
+19 of the 33 traces, in both classes. Live `strace` output always carries real counts, so the deployed model must be
+trained on correctly counted data.
+
+The lab's parser has two modes:
+- **`thesis`** reproduces the original extractor. A test checks that it rebuilds the thesis `dataset.csv` exactly.
+- **`fixed`** (deployed) counts `uniq -c` summaries correctly, and also parses live `strace -f` output, skipping
+  signals, exit markers and the second half of interrupted calls.
+
+| Parser | Test accuracy | Precision | Recall | F1 | CV accuracy |
+|---|---|---|---|---|---|
+| thesis | 0.94 | 0.91 | 1.00 | 0.95 | 1.00 |
+| fixed | 0.94 | 0.91 | 1.00 | 0.95 | 0.93 |
+
+*33 traces (14 benign, 19 malware), 50/50 split, so each test sample is about 6 points of accuracy. Reproduce with
+`python integrations/ml-detector/train.py --compare`.* With this little data the scores are indicative only. The live
+attack test (a dropped binary scanning from `/tmp`, T1204.002) checks whether the model generalises to behaviour it
+has never seen, and the verification report records the result either way.
 
 ## Claude summariser
 

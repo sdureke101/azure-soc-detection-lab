@@ -12,7 +12,7 @@ export DEBIAN_FRONTEND=noninteractive
 echo "[*] $(date -Is) starting endpoint bootstrap"
 apt-get update -y
 apt-get install -y curl gnupg apt-transport-https software-properties-common \
-  auditd audispd-plugins python3-venv netcat-openbsd jq
+  auditd audispd-plugins python3-venv netcat-openbsd jq strace
 
 # ------------------------------------------------------------ auditd
 cat > /etc/audit/rules.d/soc-lab.rules <<'EOF'

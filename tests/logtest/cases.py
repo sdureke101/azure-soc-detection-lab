@@ -86,10 +86,13 @@ def suricata_alert(signature: str, sid: int) -> dict:
 
 
 def ml(verdict: str) -> dict:
+    """An alert line as integrations/ml-detector/detector.py writes it (thesis syscall model)."""
     return json_event("/var/log/ml-detector/alerts.json", {"ml_detector": {
-        "timestamp": "2026-11-26T10:00:00+00:00", "model": "demo-isolation-forest", "verdict": verdict,
-        "label": "anomaly" if verdict == "malicious" else "normal", "score": 0.71,
-        "src_ip": "10.10.1.30", "src_port": 51515, "dest_ip": "10.10.1.20", "dest_port": 22, "proto": "TCP",
+        "timestamp": "2026-11-26T10:00:00+00:00", "model": "thesis-rf-fixed", "parser": "fixed",
+        "source": "watch", "verdict": verdict, "label": "malware" if verdict == "malicious" else "benign",
+        "score": 0.86 if verdict == "malicious" else 0.12, "pid": 4242, "exe": "/tmp/.soclab-bot",
+        "cmdline": "/tmp/.soclab-bot -c ...", "user": "labadmin", "syscalls": 1840, "distinct_syscalls": 23,
+        "top_syscalls": "socket:150, connect:150, close:150, clone:150, wait4:12",
     }})
 
 

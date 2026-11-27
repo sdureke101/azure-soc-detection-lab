@@ -182,11 +182,14 @@
 
 <group name="soc_lab,ml_detector,">
 
-  <!-- Thesis model verdicts (integrations/ml-detector). Not ATT&CK-mapped: the model decides the class. -->
-  <rule id="100140" level="10">
+  <!-- Thesis model verdicts (integrations/ml-detector): a process's syscall behaviour classified as
+       malware (trained on Mirai / Gafgyt IoT botnet traces). Mapped to T1204 (user execution of a
+       malicious file): the model detects the running malware, not one specific technique. -->
+  <rule id="100140" level="12">
     <decoded_as>json</decoded_as>
     <field name="ml_detector.verdict">^malicious$</field>
-    <description>ML detector ($(ml_detector.model)): $(ml_detector.label) flow $(ml_detector.src_ip) -> $(ml_detector.dest_ip):$(ml_detector.dest_port), score $(ml_detector.score)</description>
+    <description>ML syscall detector: $(ml_detector.exe) (pid $(ml_detector.pid), user $(ml_detector.user)) behaves like malware, p=$(ml_detector.score)</description>
+    <mitre><id>T1204.002</id></mitre>
   </rule>
 
 </group>
