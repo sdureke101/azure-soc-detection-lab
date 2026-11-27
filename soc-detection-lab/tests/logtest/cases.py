@@ -8,32 +8,30 @@ Each case is a log event in the shape Wazuh receives it from an agent, plus what
   decoder    the decoder Wazuh must pick; if it picks another, the event is malformed and the case fails
 """
 import json
+from xml.sax.saxutils import escape
 
 T0 = "2026-11-26T10:00:00.000Z"
 
 
 def sysmon(event_id: int, **eventdata) -> dict:
-    """A Sysmon event as the Wazuh Windows agent ships it (eventchannel JSON)."""
+    """A Sysmon event exactly as the Wazuh Windows agent ships it: the raw Windows event XML wrapped in
+    JSON. The manager turns it into the win.system.* / win.eventdata.* fields the rules use, so the
+    test covers that conversion too. Keyword names are camelCase; Sysmon's XML uses PascalCase."""
+    data = {"utcTime": "2026-11-26 10:00:00.000", "user": "WIN-ENDPOINT\\labadmin", **eventdata}
+    data_xml = "".join(f"<Data Name='{k[0].upper() + k[1:]}'>{escape(str(v))}</Data>" for k, v in data.items())
+    xml = ("<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System>"
+           "<Provider Name='Microsoft-Windows-Sysmon' Guid='{5770385f-c22a-43e0-bf4c-06f5698ffbd9}'/>"
+           f"<EventID>{event_id}</EventID><Version>5</Version><Level>4</Level><Task>{event_id}</Task>"
+           "<Opcode>0</Opcode><Keywords>0x8000000000000000</Keywords>"
+           "<TimeCreated SystemTime='2026-11-26T10:00:00.0000000Z'/><EventRecordID>1000</EventRecordID>"
+           "<Correlation/><Execution ProcessID='2200' ThreadID='3100'/>"
+           "<Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>win-endpoint</Computer>"
+           f"<Security UserID='S-1-5-18'/></System><EventData>{data_xml}</EventData></Event>")
     return {
         "log_format": "eventchannel",
         "location": "EventChannel",
         "decoder": "windows_eventchannel",
-        "event": json.dumps({"win": {
-            "system": {
-                "providerName": "Microsoft-Windows-Sysmon",
-                "providerGuid": "{5770385f-c22a-43e0-bf4c-06f5698ffbd9}",
-                "eventID": str(event_id),
-                "version": "5", "level": "4", "task": str(event_id), "opcode": "0",
-                "keywords": "0x8000000000000000",
-                "systemTime": T0,
-                "eventRecordID": "1000", "processID": "2200", "threadID": "3100",
-                "channel": "Microsoft-Windows-Sysmon/Operational",
-                "computer": "win-endpoint",
-                "severityValue": "INFORMATION",
-                "message": "\"Sysmon event\"",
-            },
-            "eventdata": {"utcTime": "2026-11-26 10:00:00.000", "user": "WIN-ENDPOINT\\labadmin", **eventdata},
-        }}),
+        "event": json.dumps({"Message": f"Sysmon event {event_id}", "Event": xml}),
     }
 
 
