@@ -50,10 +50,12 @@
     <mitre><id>T1053.005</id></mitre>
   </rule>
 
-  <!-- T1547.001  Registry Run / RunOnce key persistence -->
+  <!-- T1547.001  Registry Run / RunOnce key persistence.
+       Wazuh stores Windows field values with every backslash doubled, so path separators are matched
+       with one-or-more backslashes. A single backslash between path parts never matches. -->
   <rule id="100105" level="10">
     <if_group>sysmon_event_13</if_group>
-    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\Software\\(WOW6432Node\\)?Microsoft\\Windows\\CurrentVersion\\Run(Once)?(Ex)?\\</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\+Software\\+(WOW6432Node\\+)?Microsoft\\+Windows\\+CurrentVersion\\+Run(Once)?(Ex)?\\+</field>
     <description>Registry Run key set by $(win.eventdata.image): $(win.eventdata.targetObject)</description>
     <mitre><id>T1547.001</id></mitre>
   </rule>
@@ -62,7 +64,7 @@
        Found by the CI tests: without this, 100105 never fires for HKCU/HKU Run keys. -->
   <rule id="100111" level="10">
     <if_sid>92302</if_sid>
-    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\Software\\(WOW6432Node\\)?Microsoft\\Windows\\CurrentVersion\\Run(Once)?(Ex)?\\</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\+Software\\+(WOW6432Node\\+)?Microsoft\\+Windows\\+CurrentVersion\\+Run(Once)?(Ex)?\\+</field>
     <description>Registry Run key set by $(win.eventdata.image): $(win.eventdata.targetObject)</description>
     <mitre><id>T1547.001</id></mitre>
   </rule>

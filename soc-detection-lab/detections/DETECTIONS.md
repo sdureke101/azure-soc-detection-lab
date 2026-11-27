@@ -29,6 +29,11 @@ benign look-alike that must not fire. They run on every push (see the README's "
 
 ## Known gaps and tuning notes
 
+- **Backslashes:** Wazuh stores Windows field values with every backslash doubled (`HKU\\S-1-5-...\\SOFTWARE\\...`).
+  The Run-key rules matched path parts separated by a single backslash, so they could never fire, in CI or in the
+  live lab. Path separators now match one or more backslashes. Rules that only check `\name.exe` at the end of a
+  path still matched, which is why only the Run-key rule failed.
+
 - **100105** never fired in CI: Wazuh's built-in Run-key rule 92302 claims those Sysmon events first, and a
   sibling rule never sees an event another rule already took. **100111** hangs off 92302 instead, so the lab's
   detection still fires. Checking whether a built-in rule overlaps yours is a standard step when writing Wazuh rules.

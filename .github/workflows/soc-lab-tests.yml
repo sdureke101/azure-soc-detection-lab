@@ -51,6 +51,13 @@ jobs:
         run: |
           docker cp wazuh:/tmp/logtest/results.md results.md 2>/dev/null || echo "no results" > results.md
           cat results.md >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo; echo "<details><summary>Manager diagnostics</summary>"; echo; echo '```'
+            docker exec wazuh grep -n -B1 -A3 'logall' /var/ossec/etc/ossec.conf
+            docker exec wazuh ls -la /var/ossec/logs/archives/
+            docker exec wazuh grep -iE 'archiv|logall|error' /var/ossec/logs/ossec.log | tail -15
+            echo '```'; echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY" 2>&1
 
   integrations:
     name: ML detector + Claude summariser (unit tests)
