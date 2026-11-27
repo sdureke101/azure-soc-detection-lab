@@ -21,3 +21,11 @@ output "ssh_wazuh" {
 output "admin_username" {
   value = var.admin_username
 }
+
+output "resource_group_name" {
+  value = azurerm_resource_group.lab.name
+}
+
+output "windows_vm_name" {
+  value = azurerm_windows_virtual_machine.win.name
+}

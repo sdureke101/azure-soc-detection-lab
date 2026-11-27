@@ -1,0 +1,64 @@
+name: soc-lab tests
+
+on:
+  push:
+    paths: ["soc-detection-lab/**", ".github/workflows/soc-lab-tests.yml"]
+  pull_request:
+    paths: ["soc-detection-lab/**", ".github/workflows/soc-lab-tests.yml"]
+  workflow_dispatch:
+
+jobs:
+  detections:
+    name: Detection rules (real Wazuh engine)
+    runs-on: ubuntu-latest
+    env:
+      WAZUH_IMAGE: wazuh/wazuh-manager:4.12.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start Wazuh manager
+        run: |
+          docker run -d --name wazuh "$WAZUH_IMAGE"
+          for i in $(seq 1 60); do
+            docker exec wazuh test -S /var/ossec/queue/sockets/logtest && break
+            sleep 5
+          done
+          docker exec wazuh test -S /var/ossec/queue/sockets/logtest
+
+      - name: Load lab rules
+        run: |
+          docker cp soc-detection-lab/wazuh/rules/local_rules.xml wazuh:/var/ossec/etc/rules/local_rules.xml
+          docker exec wazuh chown wazuh:wazuh /var/ossec/etc/rules/local_rules.xml
+          docker exec wazuh /var/ossec/bin/wazuh-analysisd -t
+          docker exec wazuh /var/ossec/bin/wazuh-control restart
+          sleep 10
+          for i in $(seq 1 30); do
+            docker exec wazuh test -S /var/ossec/queue/sockets/logtest && break
+            sleep 3
+          done
+
+      - name: Run detection tests
+        run: |
+          docker cp soc-detection-lab/tests/logtest wazuh:/tmp/logtest
+          docker exec wazuh /var/ossec/framework/python/bin/python3 /tmp/logtest/run_logtest.py \
+            --markdown /tmp/logtest/results.md
+
+      - name: Publish results
+        if: always()
+        run: |
+          docker cp wazuh:/tmp/logtest/results.md results.md 2>/dev/null || echo "no results" > results.md
+          cat results.md >> "$GITHUB_STEP_SUMMARY"
+
+  integrations:
+    name: ML detector + Claude summariser (unit tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: soc-detection-lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r integrations/ml-detector/requirements.txt anthropic pytest
+      - run: python -m pytest tests -q

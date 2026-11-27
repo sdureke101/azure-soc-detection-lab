@@ -18,13 +18,20 @@ narrow, Defender blocking the test) and what you changed.
 | 100120 | 10 | T1136.001 | Write to `/etc/passwd`, `/etc/shadow`, `/etc/group` | auditd watch | `useradd` | |
 | 100121 | 12 | T1548.003 | Write to `/etc/sudoers` or `/etc/sudoers.d/*` | auditd watch | sudoers drop-in | |
 | 100122 | 10 | T1053.003 | Write to crontab / cron.d / spool | auditd watch | `/etc/crontab` append | |
-| 100123 | 12 | T1098.004 | Write under `/root/.ssh/` | auditd watch | (manual: add a key) | |
+| 100123 | 12 | T1098.004 | Write under `/root/.ssh/` | auditd watch | Comment line appended to root `authorized_keys` | |
 | 100124 | 10 | T1059.004 | `nc`/`ncat`/`socat` executed | auditd execve | netcat listener | |
 | 100125 | 13 | T1059.004 | `/dev/tcp/` reverse shell in arguments | auditd execve | bash reverse shell | |
 | 100130 | 10 | T1046 | Suricata scan signature, or the lab's SYN-threshold rule | Suricata | Port scan from Windows VM | |
 | 100140 | 10 | n/a | Thesis model flags a flow as malicious | Suricata flows + model | Any traffic the model scores | |
 
+Every rule also has sample-event tests in [`tests/logtest/cases.py`](../tests/logtest/cases.py), and most have a
+benign look-alike that must not fire. They run on every push (see the README's "How it's tested").
+
 ## Known gaps and tuning notes
+
+- **100125** originally matched only the plain text `/dev/tcp/`. auditd hex-encodes any argument containing
+  spaces, so a real reverse shell would never have matched. Writing the test case exposed this, and the rule now
+  also matches the hex form.
 
 - **100101** will also fire for some legitimate security or backup tools. Add each one you see to the `sourceImage`
   exclusion with a comment saying why. Don't widen the exclusion with wildcards.

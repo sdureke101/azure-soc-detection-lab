@@ -27,7 +27,19 @@ custom detections mapped to MITRE ATT&CK, attacks simulated with Atomic Red Team
 | `atomics/` | Attack simulation scripts that log a timeline for the report |
 | `integrations/claude-summary/` | Wazuh → Claude alert summariser |
 | `integrations/ml-detector/` | Live detector: Suricata flows → thesis model → Wazuh |
-| `reports/` | Incident-response report |
+| `reports/` | Incident-response report and verification results |
+| `tests/` | Rule tests (sample events through the real Wazuh engine) and integration unit tests |
+
+## How it's tested
+
+| Layer | What it proves | How | When |
+|---|---|---|---|
+| Detection logic | Each rule fires on its attack, and stays quiet on the look-alike benign event | 28 cases (20 should fire, 8 shouldn't) run through Wazuh's own analysis engine via `wazuh-logtest` | Every push, in GitHub Actions (a real Wazuh manager container) |
+| Integrations | ML features and verdicts are correct; Claude summaries are written back, deduplicated and never loop | `pytest tests` with a stubbed API client: no key, no network | Every push, in GitHub Actions |
+| Live lab | Agents are healthy, the real attacks produce the real alerts | `scripts/verify-lab.sh --attack` runs both attack scripts, then queries the Wazuh indexer for every rule ID | After you deploy |
+
+`verify-lab.sh` writes a dated report to `reports/verification-<timestamp>.md` with a PASS/FAIL row for each detection.
+That report, plus the CI run, is the evidence that the lab works.
 
 ## Cost
 
@@ -86,7 +98,18 @@ Open the dashboard at `https://<wazuh_ip>`. Your browser will warn about the sel
 expected. Log in as `admin` with the password from `sudo cat /root/wazuh-passwords.txt` on the Wazuh server.
 Check **Agents**: both endpoints should show as active.
 
-### 4. Attack
+### 4. Attack and verify
+
+The one-command way, from Git Bash in `soc-detection-lab/` (needs `az login`):
+
+```bash
+bash scripts/verify-lab.sh --attack
+```
+
+This checks agent health, runs the rule tests on the server, runs the Linux attacks over SSH and the Windows attacks
+through `az vm run-command`, waits for indexing, then prints a PASS/FAIL row for each detection and saves the report.
+
+Or run the attacks by hand and check afterwards with `bash scripts/verify-lab.sh`:
 
 - **Windows:** RDP to the Windows VM, copy `atomics/run-windows-atomics.ps1` to `C:\soc-lab\`, open an elevated
   PowerShell and run `powershell -ExecutionPolicy Bypass -File C:\soc-lab\run-windows-atomics.ps1`

@@ -15,6 +15,7 @@ if [ "${1:-}" = "--cleanup" ]; then
   sudo userdel -r "$USER_NAME" 2>/dev/null;              step T1136.001 "Create a user account on a Linux system" cleanup
   sudo rm -f /etc/sudoers.d/soclab;                      step T1548.003 "Sudo usage / sudoers modification" cleanup
   sudo sed -i '/# soc-lab$/d' /etc/crontab;              step T1053.003 "Cron - Add script to /etc/crontab" cleanup
+  sudo sed -i '/soc-lab-test-key$/d' /root/.ssh/authorized_keys 2>/dev/null; step T1098.004 "SSH authorized_keys modification" cleanup
   exit 0
 fi
 
@@ -32,6 +33,12 @@ sleep 15
 # T1053.003  Cron persistence
 step T1053.003 "Cron - Add script to /etc/crontab" execute
 echo "*/30 * * * * root /bin/true # soc-lab" | sudo tee -a /etc/crontab >/dev/null
+sleep 15
+
+# T1098.004  SSH authorized_keys persistence (a comment line only: grants no access)
+step T1098.004 "SSH authorized_keys modification" execute
+sudo mkdir -p /root/.ssh
+echo "# soc-lab-test-key" | sudo tee -a /root/.ssh/authorized_keys >/dev/null
 sleep 15
 
 # T1059.004  Netcat listener + bash /dev/tcp reverse shell to localhost (harmless, times out)
