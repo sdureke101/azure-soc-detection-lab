@@ -1,5 +1,5 @@
 #!/bin/bash
-# End-to-end proof that the deployed lab works. Run from Git Bash on your PC, in soc-detection-lab/:
+# End-to-end proof that the deployed lab works. Run from Git Bash on your PC, in the repo folder:
 #
 #     bash scripts/verify-lab.sh --attack     # run both attack scripts, wait, then check every rule
 #     bash scripts/verify-lab.sh              # only check (attacks you ran yourself in the last 2 hours)

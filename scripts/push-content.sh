@@ -1,6 +1,6 @@
 #!/bin/bash
 # Pushes detections and integrations onto the running lab. Safe to re-run after every rule change.
-# Run from Git Bash on your PC, in the soc-detection-lab folder, after `terraform apply` has finished:
+# Run from Git Bash on your PC, in the repo folder, after `terraform apply` has finished:
 #     export ANTHROPIC_API_KEY=...      # only needed the first time (or to change the key)
 #     bash scripts/push-content.sh
 set -euo pipefail

@@ -1,5 +1,7 @@
 # SOC detection lab (Azure + Wazuh)
 
+[![soc-lab tests](https://github.com/sdureke101/azure-soc-detection-lab/actions/workflows/soc-lab-tests.yml/badge.svg)](https://github.com/sdureke101/azure-soc-detection-lab/actions/workflows/soc-lab-tests.yml)
+
 A cloud SOC lab that I build, attack and defend: a Wazuh SIEM collecting Sysmon, auditd and Suricata telemetry, 16
 custom detections mapped to MITRE ATT&CK, attacks simulated with Atomic Red Team, a machine-learning flow detector
 (from my thesis) feeding alerts into the SIEM, and Claude writing a triage summary for every high-severity alert.
@@ -71,7 +73,7 @@ when you're done for the week. You can rebuild in about 20 minutes.
 ### 2. Deploy
 
 ```powershell
-cd soc-detection-lab\infra
+cd infra
 copy terraform.tfvars.example terraform.tfvars   # then edit it: subscription, your IP, Windows password
 terraform init
 terraform apply
@@ -86,7 +88,7 @@ The Wazuh install runs for about 10–15 minutes after `apply` finishes. To foll
 
 ### 3. Push detections and integrations
 
-From **Git Bash**, in `soc-detection-lab/`:
+From **Git Bash**, in the repo folder:
 
 ```bash
 export ANTHROPIC_API_KEY=sk-ant-...           # from console.anthropic.com
@@ -100,7 +102,7 @@ Check **Agents**: both endpoints should show as active.
 
 ### 4. Attack and verify
 
-The one-command way, from Git Bash in `soc-detection-lab/` (needs `az login`):
+The one-command way, from Git Bash in the repo folder (needs `az login`):
 
 ```bash
 bash scripts/verify-lab.sh --attack

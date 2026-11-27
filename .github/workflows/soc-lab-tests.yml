@@ -2,9 +2,9 @@ name: soc-lab tests
 
 on:
   push:
-    paths: ["soc-detection-lab/**", ".github/workflows/soc-lab-tests.yml"]
+    paths: ["**"]
   pull_request:
-    paths: ["soc-detection-lab/**", ".github/workflows/soc-lab-tests.yml"]
+    paths: ["**"]
   workflow_dispatch:
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
 
       - name: Load lab rules
         run: |
-          docker cp soc-detection-lab/wazuh/rules/local_rules.xml wazuh:/var/ossec/etc/rules/local_rules.xml
+          docker cp wazuh/rules/local_rules.xml wazuh:/var/ossec/etc/rules/local_rules.xml
           docker exec wazuh chown wazuh:wazuh /var/ossec/etc/rules/local_rules.xml
           # Archive every event (not just alerts) so the Windows tests can see which decoder ran
           # (switch the stock "no" line; adding a second line doesn't work, because the later "no" wins)
@@ -44,7 +44,7 @@ jobs:
 
       - name: Run detection tests
         run: |
-          docker cp soc-detection-lab/tests/logtest wazuh:/tmp/logtest
+          docker cp tests/logtest wazuh:/tmp/logtest
           docker exec wazuh /var/ossec/framework/python/bin/python3 /tmp/logtest/run_logtest.py \
             --markdown /tmp/logtest/results.md
 
@@ -64,9 +64,6 @@ jobs:
   integrations:
     name: ML detector + Claude summariser (unit tests)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: soc-detection-lab
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
